@@ -4,6 +4,8 @@
 
 rapport_qualite.txt
 test_stream.jsonl
+*.jsonl
+.env
 
 # Environnements virtuels & cache Python
 .venv/

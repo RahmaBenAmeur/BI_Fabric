@@ -9,7 +9,8 @@ FICHIER_RAPPORT = Path("data/rapport_qualite.txt")
 COLONNE_DATE = "timestamp"
 LIMITE_INTERPOLATION = 30
 
-# Périodes de panne : À VÉRIFIER sur Kaggle / dans l'article du dataset
+# Périodes de panne (fuites d'air) des rapports de maintenance : Veloso et al.,
+# « The MetroPT dataset for predictive maintenance », Scientific Data 9, 764 (2022)
 PANNES = [
     (1, "2020-04-18 00:00:00", "2020-04-18 23:59:59"),
     (2, "2020-05-29 23:30:00", "2020-05-30 06:00:00"),

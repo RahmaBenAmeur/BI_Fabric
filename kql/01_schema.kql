@@ -1,0 +1,22 @@
+// The raw table, as the Eventstream fills it. It already exists in eh_metropt: this is here to
+// rebuild it elsewhere (on an existing table with this schema, create-merge changes nothing).
+
+.create-merge table MetroPT_Raw (
+    OriginalTimestamp: string,  // the data's own time, "2020-04-18 00:00:01" (MetroPT-3 local time)
+    TP2: real,                  // compressor pressure, bar
+    TP3: real,                  // pneumatic panel pressure, bar
+    H1: real,                   // pressure drop when the cyclonic separator discharges, bar
+    DV_pressure: real,          // pressure drop when the towers discharge the dryers, bar
+    Reservoirs: real,           // downstream reservoir pressure, bar
+    Oil_temperature: real,      // degC
+    Motor_current: real,        // A: ~0 off, ~4 offloaded, ~6 loaded
+    COMP: long,                 // air intake valve (0 = compressor producing air)
+    DV_eletric: long,
+    Towers: long,
+    MPG: long,
+    LPS: long,
+    Pressure_switch: long,
+    Oil_level: long,
+    Caudal_impulses: long,
+    EventTime: string           // when the event was sent (ISO 8601, UTC)
+)

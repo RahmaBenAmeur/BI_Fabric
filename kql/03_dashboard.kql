@@ -1,0 +1,55 @@
+// Dashboard_MetroPT, one query per tile, read top to bottom:
+//   1. Que se passe-t-il ?   the state now, in words, and the three numbers behind it
+//   2. Pourquoi ?            the same 6 hours of data in every chart, ending at the newest sample
+//   3. Historique            the leaks found so far
+// The data is from 2020, so every query works back from the newest sample, not from now().
+
+// --- 1a "État du compresseur" (Table; colour the row by État: Normal green, À surveiller amber, Fuite d'air probable red, Flux interrompu grey)
+CompressorStatus()
+| project ["État"] = etat, ["Explication"] = message, ["Mesure du"] = asOf
+
+// --- 1b "Charge du compresseur, 30 dernières minutes (%)" (Stat; amber from 70, red from 90)
+CompressorStatus()
+| project ["Charge (%)"] = loadedPct
+
+// --- 1c "Température d'huile, moyenne 30 minutes (°C)" (Stat)
+CompressorStatus()
+| project ["Huile (°C)"] = oilTemp
+
+// --- 1d "Dernière mesure reçue" (Stat): the data's own time, and how long ago it arrived
+Telemetry
+| summarize t = max(timestamp), r = max(ingested)
+| extend s = toint((now() - r) / 1s)
+| project ["Dernière mesure"] = strcat(format_datetime(t, "dd/MM/yyyy HH:mm"), "  (reçue il y a ",
+                                       iff(s < 120, strcat(s, " s"), iff(s < 7200, strcat(s / 60, " min"), strcat(s / 3600, " h"))), ")")
+
+// --- 2a "Temps en charge et seuil d'alerte (6 h)" (Line chart, y axis 0 to 100 %)
+// Par minute: share of each minute; Sur 30 min: what the alert looks at; Seuil d'alerte: 90 %.
+let asOf = toscalar(Telemetry | summarize max(timestamp));
+Telemetry
+| where timestamp > asOf - 390m
+| make-series n = count(), loaded = countif(Motor_current > 5) default = 0
+    on timestamp from bin(asOf - 390m, 1m) to asOf step 1m
+| extend perMinute = series_divide(loaded, n),
+         last30 = series_divide(series_fir(loaded, repeat(1, 30), false, false), series_fir(n, repeat(1, 30), false, false))
+| mv-expand timestamp to typeof(datetime), perMinute to typeof(real), last30 to typeof(real)
+| where timestamp > asOf - 6h
+| project timestamp, ["Par minute"] = round(100 * perMinute, 1), ["Sur 30 min"] = round(100 * last30, 1), ["Seuil d'alerte"] = 90.0
+
+// --- 2b "Courant moteur (A) : en charge au-dessus de 5 A (6 h)" (Line chart)
+RecentMinutes(6h)
+| project timestamp, ["Courant moteur (A)"] = round(Motor_current, 2), ["Seuil en charge (A)"] = 5.0
+
+// --- 2c "Température d'huile (°C) (6 h)" (Line chart)
+RecentMinutes(6h)
+| project timestamp, ["Huile (°C)"] = round(Oil_temperature, 1)
+
+// --- 2d "Pressions (bar) (6 h)" (Line chart)
+RecentMinutes(6h)
+| project timestamp, ["TP2 compresseur"] = round(TP2, 2), ["TP3 panneau"] = round(TP3, 2),
+          ["H1 séparateur"] = round(H1, 2), ["DV sécheurs"] = round(DV_pressure, 2)
+
+// --- 3a "Fuites d'air détectées" (Table, newest first)
+LeakEpisodes(datetime(2020-01-01), now())
+| order by detectedAt desc
+| project ["Détectée le"] = detectedAt, ["Dernière alarme"] = lastAlarm, ["Durée (h)"] = hours, ["Huile max (°C)"] = maxOilTemp
